@@ -100,6 +100,9 @@ Publication-ready figures need hierarchy, restraint, clarity, and credibility. T
 - editable fragment clipboard for copying/cutting/pasting graph-aware scene chunks
 - style clipboard for transferring layer and connector appearance
 - asset crop, mask, fit, zoom, opacity, flip, and visual effects
+- Visual Director quality scoring and one-click design systems for editorial polish
+- canvas focus mode for lower-noise composition work
+- smart tidy, rhythm snapping, connector cleanup, and AI art-edit briefs for design refinement
 - panel layout presets
 - reusable components
 - callout, legend, and scale-bar blocks
@@ -155,6 +158,9 @@ flowchart LR
 - local canvas state stored in browser local storage
 - deterministic rendering and export behavior
 - graph-aware editor helpers for transform, layout, connector geometry, scene clipboard, and style clipboard workflows
+- visual-quality helpers for scoring palette, typography, hierarchy, layout rhythm, connectors, provenance, and export readiness
+- deterministic visual design systems that can restyle editable scene objects without relying on AI
+- visual-polish action helpers that turn scores into explicit editor actions and safe AI edit prompts
 
 ### Server
 

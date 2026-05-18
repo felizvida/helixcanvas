@@ -46,6 +46,9 @@ The project is being shaped as a public-good tool rather than a commercial SaaS 
 - Insertable scientific builders for membrane pathways, compartment maps, assay strips, and timecourse timelines, now with domain-aware variants and style presets
 - One-click domain presets that combine guided flows, scientific scaffolds, builder variants, and figure themes
 - Figure themes plus related-search suggestions for faster refinement once a project is in motion
+- Visual Director scoring with one-click editorial design systems for palette, typography, depth, and connector polish
+- Canvas focus mode that hides surrounding panels when users need a calmer composition-first workspace
+- Smart tidy, 8 px rhythm snapping, connector-route cleanup, and AI art-edit briefs for faster design refinement
 - Export targets for manuscript, slides, and poster work plus downloadable review bundles
 - Multi-select, marquee selection, grouping, transform handles, rotation, resizing, flipping, match-size, fit-to-board, lock, and hide controls
 - Layout intelligence for selected objects: align/distribute, tidy row, tidy column, tidy grid, radial ring, and panel-placement helpers
@@ -80,6 +83,7 @@ The project is being shaped as a public-good tool rather than a commercial SaaS 
 - [Product overview](./docs/PRODUCT_OVERVIEW.md)
 - [Asset pack spec](./docs/ASSET_PACK_SPEC.md)
 - [Real biology tutorial](./docs/tutorial/README.md)
+- [Visual Director polish lab](./docs/tutorial/visual-director-polish-lab.md)
 - [Contributing guide](./CONTRIBUTING.md)
 - [Code of conduct](./CODE_OF_CONDUCT.md)
 
@@ -160,6 +164,7 @@ GitHub Actions runs the same checks on pushes to `main` and on pull requests thr
 - `src/data/starterTemplates.js` — curated starter-template entry points for concrete figure archetypes
 - `src/lib/figureFlows.js` — guided figure-builder definitions and scene-graph generation
 - `src/lib/figureThemes.js` — palette systems and current-figure restyling helpers
+- `src/lib/visualQuality.js` — visual-quality scoring, editorial presets, and deterministic design-system polish
 - `src/lib/scientificBuilders.js` — insertable scientific scaffold blocks with configurable variants and style presets
 - `src/lib/exportPresets.js` — manuscript, slides, and poster export target helpers
 - `src/lib/layoutPresets.js` — manuscript panel layout logic
@@ -200,6 +205,7 @@ The repo has already moved beyond “blank-canvas prototype” territory. The ac
 Current focus:
 
 - richer text controls for publication-specific labels, symbols, and inline scientific notation
+- deeper visual direction: more design systems, figure-specific polish recommendations, and calmer canvas-first workflows
 - deeper connector labeling and pathway semantics beyond the current activation/inhibition/link model
 - stronger retrieval, starter kits, and pack discovery across more biological domains
 - more tutorials and example projects that exercise the new editor power tools

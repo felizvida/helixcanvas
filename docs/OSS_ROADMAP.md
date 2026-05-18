@@ -44,12 +44,13 @@ Shipped foundation:
 - marquee selection, grouping, transform handles, align/distribute, alignment guides, tidy layout tools, layer ordering, and panel layouts
 - smart connector anchoring, route styling, curve bending, graph-aware fragment copy/paste, and style transfer
 - asset crop, mask, fit, zoom, and visual-effect controls with export preservation
+- Visual Director scoring, editorial design systems, smart polish actions, AI art-edit briefs, and canvas focus mode for calmer composition work
 - reusable components plus common annotation blocks
 - inline local review comments that stay out of exports
 - SVG, PNG, PDF, JSON, and attribution export paths
 - real biology examples and tutorial artifacts
 
-That means the near-term roadmap is now about refinement and trust: richer scientific text controls, deeper connector labels and semantics, stronger export presets, improved retrieval, and clearer contributor architecture.
+That means the near-term roadmap is now about refinement and trust: richer scientific text controls, deeper connector labels and semantics, stronger export presets, improved retrieval, stronger visual direction, and clearer contributor architecture.
 
 ## Milestones
 
@@ -190,9 +191,9 @@ People should be able to help in clearly scoped ways:
 
 ## Next Concrete Steps
 
-1. Finish richer scientific text controls and inline notation workflows.
-2. Deepen connector labels, pathway semantics, and graph annotation tools.
-3. Add export presets for paper, slide, and poster workflows.
+1. Expand Visual Director into figure-type-aware critique, before/after previews, preset contribution docs, and screenshot-based tutorial checkpoints.
+2. Finish richer scientific text controls and inline notation workflows.
+3. Deepen connector labels, pathway semantics, and graph annotation tools.
 4. Improve search and retrieval across packs.
-5. Add contributor architecture docs for editor, packs, exports, and AI boundaries.
+5. Add contributor architecture docs for editor, packs, exports, visual systems, and AI boundaries.
 6. Keep building toward a stable public-good release rather than a hosted service.

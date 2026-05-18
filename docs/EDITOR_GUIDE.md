@@ -4,6 +4,46 @@ This guide documents the current editor surface for contributors and users who w
 
 HelixCanvas is still intentionally local-first and zero-cost. The editor is now well beyond a drag-and-drop prototype: it supports structured scene editing, graph-aware connectors, publication-oriented exports, local review loops, and keyboard-first refinement.
 
+## Canvas-First Studio
+
+The editor now has two visual working modes:
+
+- Full studio mode keeps the project, AI, library, inspector, review, and compliance panels available.
+- Focus canvas mode hides the side panels and hero strip so composition work can happen with less visual noise.
+
+Use `Focus canvas` in the top bar when arranging, scaling, or visually balancing a figure. Use `Show studio` when you need the source library, inspector, exports, snapshots, or review tools again.
+
+## Visual Director
+
+The Visual Director turns design polish into a repeatable system instead of a loose suggestion. It scores the current project across:
+
+- palette coherence
+- typography restraint
+- editorial hierarchy
+- layout rhythm
+- connector clarity
+- asset provenance
+- export readiness
+
+The score is intentionally actionable. The weakest category is summarized as the next polish lever, and HelixCanvas recommends a design system that can improve the current figure without flattening the scene.
+
+Current design systems:
+
+- `Editorial Ivory` for warm manuscript figures and graphical abstracts.
+- `Kinetic Signal` for bright signaling, perturbation, and workflow diagrams.
+- `Clinical Glass` for crisp translational or diagnostic figures.
+- `Microscopy Noir` for high-contrast poster-style microscopy stories.
+
+Applying a visual system updates the board background, palette, text treatment, shape styling, asset effects, and connector styling while keeping every object editable. Locked layers are respected. If layers are selected, `Polish selection` applies the visual treatment to those selected layers; otherwise it polishes the full figure.
+
+Visual Director also provides one-click next moves:
+
+- `Snap to 8 px rhythm` aligns unlocked visible layers to a calmer visual grid.
+- `Clarify connector routes` converts thin straight links into more readable routed connectors.
+- `Apply recommended visual system` normalizes palette, typography, object depth, and connector styling.
+- `AI art edit` sends a safe, structured art-direction brief to the local AI editor when AI is configured.
+- `Copy AI brief` gives the same design brief for manual use or review when AI is not configured.
+
 ## Selection And Transform
 
 - Click a layer to select it.
@@ -30,6 +70,8 @@ The tidy tools are meant for common biomedical figure structures:
 - `Tidy column` for sequential decision trees or vertical cascades.
 - `Tidy grid` for assay panels, microscopy tiles, and condition matrices.
 - `Radial ring` for receptor complexes, pathway hubs, circular mechanisms, and overview diagrams.
+
+`Smart tidy` chooses row, column, or grid automatically from the selected layer count and bounding box. It is useful when a figure feels messy but you do not yet know which tidy mode is right.
 
 Panel-layout presets remain available separately for manuscript-style figure framing.
 

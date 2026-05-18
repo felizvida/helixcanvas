@@ -140,7 +140,7 @@ function renderShape(node) {
     ].join("");
   }
 
-  const radius = node.shape === "card" ? 24 : node.shape === "pill" ? height / 2 : 12;
+  const radius = node.radius ?? (node.shape === "card" ? 24 : node.shape === "pill" ? height / 2 : 12);
   return [
     `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"${strokeDasharray} />`,
     node.text

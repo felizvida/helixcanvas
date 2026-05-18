@@ -10,6 +10,10 @@ The tutorial uses the same example projects that ship in the app:
 
 Each example includes an editable project file, rendered SVG figure, and citation bundle. The optional AI sections use the local server and your own `OPENAI_API_KEY`; the non-AI path remains fully usable.
 
+New polish lab:
+
+- [Visual Director polish lab](./visual-director-polish-lab.md): use the real EGFR mechanism figure to practice canvas focus mode, Smart tidy, 8 px rhythm snapping, visual systems, AI art-edit briefs, snapshots, and export review.
+
 ## Learning Path
 
 By the end, you should be able to:
@@ -19,6 +23,7 @@ By the end, you should be able to:
 - edit labels, cards, assets, connector semantics, and layout
 - use snapshots, review comments, and exports during a revision loop
 - generate optional OpenAI Image 2 content as a provenance-tagged user asset
+- use Visual Director to score, polish, and AI-review a real figure without flattening it
 - export SVG, PNG, PDF, project JSON, and citation text without losing source context
 
 Suggested pacing:

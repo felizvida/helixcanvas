@@ -96,6 +96,13 @@ import {
 } from "./lib/figureFlows.js";
 import { applyFigureTheme, FIGURE_THEMES } from "./lib/figureThemes.js";
 import {
+  applyVisualQualityPreset,
+  buildVisualAiBrief,
+  buildVisualPolishActions,
+  scoreVisualQuality,
+  VISUAL_QUALITY_PRESETS,
+} from "./lib/visualQuality.js";
+import {
   createScientificBuilderScene,
   getScientificBuilderDefaultOptions,
   getScientificBuilderVariant,
@@ -200,6 +207,7 @@ const BOARD_PRESETS = {
 };
 
 const GRID_SIZE = 32;
+const DESIGN_RHYTHM = 8;
 
 const TEXT_ALIGN_OPTIONS = [
   { id: "left", label: "Left" },
@@ -1479,6 +1487,33 @@ function FigureThemeCard({ theme, active, onApply }) {
   );
 }
 
+function VisualPresetCard({ preset, active, recommended, onApply }) {
+  return (
+    <article className={`visual-preset-card ${active ? "is-active" : ""}`}>
+      <div className="visual-preset-card__head">
+        <div>
+          <h4>{preset.title}</h4>
+          <p>{preset.description}</p>
+        </div>
+        {recommended ? <span className="status-pill">Recommended</span> : null}
+      </div>
+      <div className="theme-preview-row">
+        <span style={{ background: preset.palette.background }} />
+        <span style={{ background: preset.palette.accent }} />
+        <span style={{ background: preset.palette.coral }} />
+        <span style={{ background: preset.palette.olive }} />
+        <span style={{ background: preset.palette.violet }} />
+      </div>
+      <div className="library-summary">
+        <span>{preset.bestFor}</span>
+      </div>
+      <button type="button" className={active ? "secondary-button" : "ghost-button"} onClick={() => onApply(preset)}>
+        {active ? "Applied system" : "Apply system"}
+      </button>
+    </article>
+  );
+}
+
 function KitCard({ kit }) {
   return (
     <article className="kit-card">
@@ -1591,8 +1626,10 @@ function App() {
   const [importUrl, setImportUrl] = useState("");
   const [notice, setNotice] = useState("");
   const [zoom, setZoom] = useState(0.78);
+  const [canvasFocusMode, setCanvasFocusMode] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [transformAspectLocked, setTransformAspectLocked] = useState(true);
+  const [selectedVisualPresetId, setSelectedVisualPresetId] = useState("editorial-ivory");
   const [styleClipboard, setStyleClipboard] = useState(null);
   const [sceneClipboard, setSceneClipboard] = useState(null);
   const [dragState, setDragState] = useState(null);
@@ -2566,6 +2603,16 @@ function App() {
     ? compareProjects(project, compareSnapshot.project)
     : null;
   const selectedExportPreset = getExportPreset(exportPresetId);
+  const visualQuality = scoreVisualQuality(project);
+  const activeVisualPreset =
+    VISUAL_QUALITY_PRESETS.find((preset) => preset.id === project.palette?.visualPresetId) ?? null;
+  const selectedVisualPreset =
+    VISUAL_QUALITY_PRESETS.find((preset) => preset.id === selectedVisualPresetId) ??
+    VISUAL_QUALITY_PRESETS[0];
+  const recommendedVisualPreset =
+    VISUAL_QUALITY_PRESETS.find((preset) => preset.id === visualQuality.recommendedPresetId) ??
+    selectedVisualPreset;
+  const visualPolishActions = buildVisualPolishActions(project, visualQuality);
   const filteredComments = positionedComments.filter(({ comment }) =>
     reviewFilter === "open"
       ? comment.status !== "resolved"
@@ -3114,6 +3161,218 @@ function App() {
       selection: selection,
       notice: `Applied ${theme.title}`,
     });
+  }
+
+  function applyVisualPresetToCurrentProject(presetOrId = selectedVisualPreset) {
+    const preset =
+      typeof presetOrId === "string"
+        ? VISUAL_QUALITY_PRESETS.find((item) => item.id === presetOrId)
+        : presetOrId;
+
+    if (!preset) {
+      setNotice("That visual system is not available");
+      return;
+    }
+
+    stageRecoveryDraft(`Applied visual system ${preset.title}`);
+    setSelectedVisualPresetId(preset.id);
+    applyProjectChange(applyVisualQualityPreset(project, preset), {
+      selection,
+      notice: `Applied ${preset.title} visual system`,
+    });
+  }
+
+  function applyVisualPresetToSelection(presetOrId = selectedVisualPreset) {
+    if (!hasNodeSelection) {
+      applyVisualPresetToCurrentProject(presetOrId);
+      return;
+    }
+
+    const preset =
+      typeof presetOrId === "string"
+        ? VISUAL_QUALITY_PRESETS.find((item) => item.id === presetOrId)
+        : presetOrId;
+
+    if (!preset) {
+      setNotice("That visual system is not available");
+      return;
+    }
+
+    if (hasLockedSelectedNodes) {
+      setNotice("Unlock selected layers before polishing them");
+      return;
+    }
+
+    stageRecoveryDraft(`Polished selection with ${preset.title}`);
+    setSelectedVisualPresetId(preset.id);
+    applyProjectChange(
+      (current) =>
+        applyVisualQualityPreset(current, preset, {
+          nodeIds: selectedNodeIds,
+        }),
+      {
+        selection: createNodeSelection(selectedNodeIds),
+        notice: `Polished ${selectedNodeIds.length} selected layer${selectedNodeIds.length === 1 ? "" : "s"}`,
+      },
+    );
+  }
+
+  function snapNodesToDesignRhythm(options = {}) {
+    const targetIds = options.nodeIds ? new Set(options.nodeIds) : null;
+    const label = targetIds ? "selected layers" : "visible layers";
+    const snappedCount = project.nodes.filter((node) => {
+      if (node.locked || node.hidden || (targetIds && !targetIds.has(node.id))) {
+        return false;
+      }
+
+      const nextX = Math.round((Number(node.x) || 0) / DESIGN_RHYTHM) * DESIGN_RHYTHM;
+      const nextY = Math.round((Number(node.y) || 0) / DESIGN_RHYTHM) * DESIGN_RHYTHM;
+      return nextX !== node.x || nextY !== node.y;
+    }).length;
+
+    if (targetIds && hasLockedSelectedNodes) {
+      setNotice("Unlock selected layers before snapping them to rhythm");
+      return;
+    }
+
+    applyProjectChange(
+      (current) => {
+        const nodes = current.nodes.map((node) => {
+          if (node.locked || node.hidden || (targetIds && !targetIds.has(node.id))) {
+            return node;
+          }
+
+          const nextX = Math.round((Number(node.x) || 0) / DESIGN_RHYTHM) * DESIGN_RHYTHM;
+          const nextY = Math.round((Number(node.y) || 0) / DESIGN_RHYTHM) * DESIGN_RHYTHM;
+
+          if (nextX === node.x && nextY === node.y) {
+            return node;
+          }
+
+          return {
+            ...node,
+            x: nextX,
+            y: nextY,
+          };
+        });
+
+        return snappedCount
+          ? {
+              ...current,
+              nodes,
+            }
+          : current;
+      },
+      {
+        selection: targetIds ? createNodeSelection([...targetIds]) : selection,
+        notice: snappedCount
+          ? `Snapped ${snappedCount} ${label} to the 8 px design rhythm`
+          : `Already on the 8 px design rhythm`,
+      },
+    );
+  }
+
+  function rerouteConnectorsForReadability() {
+    if (!project.connectors.length) {
+      setNotice("No connectors to reroute yet");
+      return;
+    }
+
+    applyProjectChange(
+      (current) => ({
+        ...current,
+        connectors: current.connectors.map((connector) => ({
+          ...connector,
+          route: connector.route === "straight" ? "curve" : connector.route,
+          strokeWidth: Math.max(Number(connector.strokeWidth) || 0, 4),
+        })),
+      }),
+      {
+        selection,
+        notice: "Clarified connector routes and weights",
+      },
+    );
+  }
+
+  function smartTidySelection() {
+    if (selectedNodes.length < 2) {
+      setNotice("Select at least two layers for smart tidy");
+      return;
+    }
+
+    if (hasLockedSelectedNodes) {
+      setNotice("Unlock selected layers before smart tidy");
+      return;
+    }
+
+    const bounds = getCombinedNodeBounds(selectedNodes);
+    const mode =
+      selectedNodes.length >= 5
+        ? "grid"
+        : bounds.height > bounds.width * 1.2
+          ? "column"
+          : "row";
+
+    arrangeSelection(mode);
+  }
+
+  function buildVisualDesignBrief() {
+    return buildVisualAiBrief(project, visualQuality, {
+      selectionLabel,
+      recommendedPresetTitle: recommendedVisualPreset.title,
+    });
+  }
+
+  async function copyVisualDesignBrief() {
+    await copyTextValue(buildVisualDesignBrief(), "Copied visual AI design brief");
+  }
+
+  async function editVisualDesignWithAi() {
+    const prompt = buildVisualDesignBrief();
+    setAiEditPrompt(prompt);
+
+    if (!aiStatus.configured) {
+      await copyTextValue(prompt, "AI is not configured, copied the visual design brief instead");
+      return;
+    }
+
+    await editWithAi(prompt);
+  }
+
+  async function runVisualPolishAction(actionId) {
+    if (actionId === "snap-rhythm") {
+      snapNodesToDesignRhythm(hasNodeSelection ? { nodeIds: selectedNodeIds } : {});
+      return;
+    }
+
+    if (actionId === "apply-preset") {
+      applyVisualPresetToCurrentProject(recommendedVisualPreset);
+      return;
+    }
+
+    if (actionId === "reroute-connectors") {
+      rerouteConnectorsForReadability();
+      return;
+    }
+
+    if (actionId === "ai-hierarchy" || actionId === "ai-typography") {
+      await editVisualDesignWithAi();
+      return;
+    }
+
+    if (actionId === "review-provenance") {
+      setNotice("Select imported or generated assets and review their source, license, and citation fields");
+      return;
+    }
+
+    if (actionId === "export-ready") {
+      applyExportPresetTarget(getExportPreset("manuscript"));
+      return;
+    }
+
+    if (actionId === "focus-canvas") {
+      setCanvasFocusMode(true);
+    }
   }
 
   function loadDomainPreset(preset) {
@@ -5487,6 +5746,36 @@ function App() {
       },
     },
     {
+      id: "ai-visual-design-edit",
+      title: "AI art edit from Visual Director",
+      subtitle: "Use the visual-quality score to create a safe editable design pass",
+      keywords: "ai design art direction visual director polish hierarchy",
+      run: () => {
+        closeCommandPalette();
+        editVisualDesignWithAi();
+      },
+    },
+    {
+      id: "smart-tidy-selection",
+      title: "Smart tidy selection",
+      subtitle: "Choose row, column, or grid arrangement based on the selected bounds",
+      keywords: "tidy arrange align smart layout selection biorender",
+      run: () => {
+        closeCommandPalette();
+        smartTidySelection();
+      },
+    },
+    {
+      id: "snap-design-rhythm",
+      title: hasNodeSelection ? "Snap selection to design rhythm" : "Snap visible layers to design rhythm",
+      subtitle: "Move unlocked layers onto an 8 px visual rhythm",
+      keywords: "snap rhythm grid polish align tidy",
+      run: () => {
+        closeCommandPalette();
+        snapNodesToDesignRhythm(hasNodeSelection ? { nodeIds: selectedNodeIds } : {});
+      },
+    },
+    {
       id: "add-callout",
       title: "Add callout block",
       subtitle: "Insert a publication-style explanatory card",
@@ -5651,6 +5940,26 @@ function App() {
         applyThemeToCurrentProject(theme);
       },
     })),
+    ...VISUAL_QUALITY_PRESETS.map((preset) => ({
+      id: `visual-system-${preset.id}`,
+      title: `Apply visual system: ${preset.title}`,
+      subtitle: preset.description,
+      keywords: `${preset.id} visual quality polish art direction style system`,
+      run: () => {
+        closeCommandPalette();
+        applyVisualPresetToCurrentProject(preset);
+      },
+    })),
+    {
+      id: "visual-polish-recommended",
+      title: `Apply recommended polish: ${recommendedVisualPreset.title}`,
+      subtitle: visualQuality.summary,
+      keywords: "recommended polish visual quality score art direction",
+      run: () => {
+        closeCommandPalette();
+        applyVisualPresetToCurrentProject(recommendedVisualPreset);
+      },
+    },
     ...EXPORT_PRESETS.filter((preset) => preset.id !== "custom").map((preset) => ({
       id: `export-preset-${preset.id}`,
       title: `Apply export target: ${preset.title}`,
@@ -5688,7 +5997,7 @@ function App() {
   const activePaletteIndex = Math.min(commandPaletteIndex, Math.max(visiblePaletteCommands.length - 1, 0));
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${canvasFocusMode ? "app-shell--focus" : ""}`}>
       <header className="topbar">
         <div>
           <span className="eyebrow">AI-native biomedical figure studio</span>
@@ -5698,10 +6007,18 @@ function App() {
               {online ? "Online" : "Offline"}
             </span>
             <span className="status-pill">Local-first</span>
+            <span className="status-pill">{visualQuality.score}/100 visual</span>
             {installPromptEvent ? <span className="status-pill">Install available</span> : null}
           </div>
         </div>
         <div className="topbar__actions">
+          <button
+            type="button"
+            className={`ghost-button ${canvasFocusMode ? "is-toggled" : ""}`}
+            onClick={() => setCanvasFocusMode((value) => !value)}
+          >
+            {canvasFocusMode ? "Show studio" : "Focus canvas"}
+          </button>
           <button type="button" className="ghost-button" onClick={() => openCommandPalette(aiEditPrompt)}>
             Command palette
           </button>
@@ -5763,7 +6080,7 @@ function App() {
         </div>
       </section>
 
-      <section className="workspace">
+      <section className={`workspace ${canvasFocusMode ? "workspace--focus" : ""}`}>
         <aside className="workspace__sidebar">
           <div className="panel project-panel">
             <div className="panel__head">
@@ -6924,6 +7241,23 @@ function App() {
                 >
                   Snap {snapToGrid ? "On" : "Off"}
                 </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => applyVisualPresetToCurrentProject(recommendedVisualPreset)}
+                >
+                  Polish figure
+                </button>
+                <button type="button" className="ghost-button" onClick={smartTidySelection}>
+                  Smart tidy
+                </button>
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => snapNodesToDesignRhythm(hasNodeSelection ? { nodeIds: selectedNodeIds } : {})}
+                >
+                  Snap rhythm
+                </button>
                 <button type="button" className="ghost-button" onClick={() => addShape("card")}>
                   Add card
                 </button>
@@ -6994,6 +7328,53 @@ function App() {
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div className="canvas-art-direction">
+            <div className="canvas-art-direction__score">
+              <span className="eyebrow">Visual quality</span>
+              <strong>{visualQuality.score}/100 · {visualQuality.grade}</strong>
+              <p>{visualQuality.summary}</p>
+            </div>
+            <div className="quality-meter" aria-label={`Visual quality score ${visualQuality.score} of 100`}>
+              <span style={{ width: `${visualQuality.score}%` }} />
+            </div>
+            <div className="quality-chip-row">
+              {visualQuality.checks.slice(0, 4).map((check) => (
+                <span key={check.id} className={check.score < 72 ? "quality-chip is-warning" : "quality-chip"}>
+                  {check.title}: {check.score}
+                </span>
+              ))}
+            </div>
+            <div className="visual-action-row">
+              {visualPolishActions.slice(0, 2).map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  className="visual-action-button"
+                  onClick={() => runVisualPolishAction(action.id)}
+                >
+                  <strong>{action.title}</strong>
+                  <span>{action.impact}</span>
+                </button>
+              ))}
+            </div>
+            <div className="canvas-art-direction__actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => applyVisualPresetToCurrentProject(recommendedVisualPreset)}
+              >
+                Apply {recommendedVisualPreset.title}
+              </button>
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={() => applyVisualPresetToSelection(recommendedVisualPreset)}
+              >
+                {hasNodeSelection ? "Polish selection" : "Polish figure"}
+              </button>
             </div>
           </div>
 
@@ -7246,8 +7627,14 @@ function App() {
                         filter: getNodeEffectStyle(node),
                         background: node.fill,
                         borderColor: node.stroke,
+                        borderWidth: node.strokeWidth ?? 2,
                         color: node.color,
-                        borderRadius: node.shape === "circle" ? "999px" : node.shape === "card" ? "24px" : "16px",
+                        borderRadius:
+                          node.shape === "circle"
+                            ? "999px"
+                            : node.shape === "card"
+                              ? node.radius ?? 24
+                              : node.radius ?? 16,
                       }}
                       onPointerDown={(event) => handleNodePointerDown(node, event)}
                     >
@@ -7356,6 +7743,108 @@ function App() {
         </main>
 
         <aside className="workspace__inspector">
+          <div className="panel visual-director-panel">
+            <div className="panel__head">
+              <h3>Visual director</h3>
+              <span>{activeVisualPreset?.title ?? "No system applied"}</span>
+            </div>
+            <p className="helper-copy">
+              Score: <strong>{visualQuality.score}/100</strong> · {visualQuality.grade}. Presets respect locked layers
+              and keep every object editable.
+            </p>
+            <div className="quality-meter quality-meter--large">
+              <span style={{ width: `${visualQuality.score}%` }} />
+            </div>
+            <div className="quality-check-list">
+              {visualQuality.checks.map((check) => (
+                <article key={check.id} className={check.score < 72 ? "quality-check is-warning" : "quality-check"}>
+                  <div>
+                    <strong>{check.title}</strong>
+                    <p>{check.detail}</p>
+                  </div>
+                  <span>{check.score}</span>
+                </article>
+              ))}
+            </div>
+            <div className="visual-next-list">
+              <strong>Next polish moves</strong>
+              {visualPolishActions.map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  className="visual-next-action"
+                  onClick={() => runVisualPolishAction(action.id)}
+                >
+                  <span>{action.title}</span>
+                  <small>{action.description}</small>
+                </button>
+              ))}
+            </div>
+            <div className="inspector-grid">
+              <label>
+                Design system
+                <select
+                  value={selectedVisualPresetId}
+                  onChange={(event) => setSelectedVisualPresetId(event.target.value)}
+                >
+                  {VISUAL_QUALITY_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="toggle-field">
+                Recommended
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => setSelectedVisualPresetId(recommendedVisualPreset.id)}
+                >
+                  {recommendedVisualPreset.title}
+                </button>
+              </label>
+            </div>
+            <div className="visual-preset-list">
+              {VISUAL_QUALITY_PRESETS.map((preset) => (
+                <VisualPresetCard
+                  key={preset.id}
+                  preset={preset}
+                  active={activeVisualPreset?.id === preset.id}
+                  recommended={recommendedVisualPreset.id === preset.id}
+                  onApply={applyVisualPresetToCurrentProject}
+                />
+              ))}
+            </div>
+            <div className="stack-row">
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => applyVisualPresetToCurrentProject(selectedVisualPreset)}
+              >
+                Apply selected system
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => applyVisualPresetToSelection(selectedVisualPreset)}
+              >
+                {hasNodeSelection ? "Polish selection" : "Polish whole figure"}
+              </button>
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={editVisualDesignWithAi}
+                disabled={aiBusy.editing}
+              >
+                {aiBusy.editing ? "AI editing..." : "AI art edit"}
+              </button>
+              <button type="button" className="ghost-button" onClick={copyVisualDesignBrief}>
+                Copy AI brief
+              </button>
+            </div>
+          </div>
+
           <div className="panel">
             <div className="panel__head">
               <h3>Selection inspector</h3>
