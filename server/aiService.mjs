@@ -1,10 +1,13 @@
 import OpenAI from "openai";
 import { SOURCE_POLICIES } from "../src/data/servier.js";
 import { TEMPLATES } from "../src/data/templates.js";
+import { buildBiomedicalImagePrompt } from "../src/lib/aiImagePrompts.js";
 
 const DEFAULT_MODEL = process.env.HELIXCANVAS_OPENAI_MODEL || "gpt-5.4";
 const DEFAULT_IMAGE_MODEL = process.env.HELIXCANVAS_OPENAI_IMAGE_MODEL || "gpt-image-2";
-const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
+const serverOpenAi = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 const IMAGE_QUALITIES = new Set(["auto", "low", "medium", "high"]);
 const IMAGE_OUTPUT_FORMATS = new Set(["png", "jpeg", "webp"]);
 const IMAGE_SIZES = new Set([
@@ -17,25 +20,6 @@ const IMAGE_SIZES = new Set([
   "3840x2160",
   "2160x3840",
 ]);
-
-const IMAGE_STYLE_PRESETS = {
-  "publication-vector": [
-    "Visual mode: crisp publication-ready biomedical vector illustration.",
-    "Use clean shapes, restrained gradients, strong figure-ground contrast, and editable-looking components.",
-  ],
-  "graphical-abstract": [
-    "Visual mode: modern graphical abstract centerpiece.",
-    "Use a bold editorial composition, generous negative space, and a polished scientific-magazine look.",
-  ],
-  "mechanism-panel": [
-    "Visual mode: mechanistic pathway panel.",
-    "Use clear compartments, directional flow, biomolecule silhouettes, and space for downstream labels.",
-  ],
-  "microscopy-inspired": [
-    "Visual mode: microscopy-inspired research visual.",
-    "Use dark-field contrast, fluorescent channel aesthetics, and a clean panel-ready crop without fake scale bars.",
-  ],
-};
 
 const TEMPLATE_SUMMARY = TEMPLATES.map(
   (template) => `- ${template.id}: ${template.name} — ${template.summary}`,
@@ -268,34 +252,26 @@ const EDIT_SCHEMA = {
   required: ["summary", "confidence", "actions", "followUp"],
 };
 
-function assertConfigured() {
-  if (!openai) {
-    throw new Error("OPENAI_API_KEY is not configured on the server.");
+function sanitizeRequestApiKey(apiKey) {
+  return typeof apiKey === "string" ? apiKey.trim() : "";
+}
+
+function resolveOpenAiClient(apiKey) {
+  const requestApiKey = sanitizeRequestApiKey(apiKey);
+
+  if (requestApiKey) {
+    return new OpenAI({ apiKey: requestApiKey });
   }
+
+  if (serverOpenAi) {
+    return serverOpenAi;
+  }
+
+  throw new Error("Provide an OpenAI API key in HelixCanvas or set OPENAI_API_KEY on the server.");
 }
 
 function sanitizeEnum(value, allowedValues, fallbackValue) {
   return allowedValues.has(value) ? value : fallbackValue;
-}
-
-function buildBiomedicalImagePrompt({ prompt, stylePreset }) {
-  const styleLines = IMAGE_STYLE_PRESETS[stylePreset] ?? IMAGE_STYLE_PRESETS["publication-vector"];
-
-  return [
-    "Create a biomedical research illustration asset for HelixCanvas.",
-    "",
-    "User request:",
-    prompt.trim(),
-    "",
-    ...styleLines,
-    "",
-    "Scientific and design guardrails:",
-    "- Keep the visual useful as a figure component, not a complete paper figure unless explicitly requested.",
-    "- Do not invent unsupported claims, fake data, p-values, citations, gene labels, or clinical advice.",
-    "- Avoid watermarks, logos, signatures, UI chrome, and stock-photo text.",
-    "- Prefer clean composition, high readability, and tasteful modern biomedical design.",
-    "- If labels are requested, keep text sparse and large enough to edit around in the HelixCanvas scene.",
-  ].join("\n");
 }
 
 function getMimeType(outputFormat) {
@@ -408,8 +384,8 @@ function buildEditPrompt({ instruction, currentProject }) {
   ].join("\n");
 }
 
-async function requestStructuredOutput({ systemPrompt, userPrompt, schemaName, schema, effort }) {
-  assertConfigured();
+async function requestStructuredOutput({ systemPrompt, userPrompt, schemaName, schema, effort, apiKey }) {
+  const openai = resolveOpenAiClient(apiKey);
 
   const response = await openai.responses.create({
     model: DEFAULT_MODEL,
@@ -439,9 +415,13 @@ async function requestStructuredOutput({ systemPrompt, userPrompt, schemaName, s
   return extractStructuredJson(response);
 }
 
-export function getAiConfig() {
+export function getAiConfig({ apiKey = "" } = {}) {
+  const requestApiKey = sanitizeRequestApiKey(apiKey);
+
   return {
-    configured: Boolean(openai),
+    configured: Boolean(serverOpenAi || requestApiKey),
+    serverConfigured: Boolean(serverOpenAi),
+    acceptsUserApiKey: true,
     model: DEFAULT_MODEL,
     imageModel: DEFAULT_IMAGE_MODEL,
   };
@@ -453,8 +433,10 @@ export async function generateFigureImage({
   size = "1024x1024",
   quality = "medium",
   outputFormat = "png",
+  context = "",
+  apiKey = "",
 } = {}) {
-  assertConfigured();
+  const openai = resolveOpenAiClient(apiKey);
 
   const userPrompt = typeof prompt === "string" ? prompt.trim() : "";
 
@@ -465,7 +447,11 @@ export async function generateFigureImage({
   const normalizedSize = sanitizeEnum(size, IMAGE_SIZES, "1024x1024");
   const normalizedQuality = sanitizeEnum(quality, IMAGE_QUALITIES, "medium");
   const normalizedOutputFormat = sanitizeEnum(outputFormat, IMAGE_OUTPUT_FORMATS, "png");
-  const imagePrompt = buildBiomedicalImagePrompt({ prompt: userPrompt, stylePreset });
+  const imagePrompt = buildBiomedicalImagePrompt({
+    prompt: userPrompt,
+    stylePreset,
+    context,
+  });
 
   const response = await openai.images.generate({
     model: DEFAULT_IMAGE_MODEL,
@@ -499,7 +485,7 @@ export async function generateFigureImage({
   };
 }
 
-export async function createFigurePlan({ brief, currentProject }) {
+export async function createFigurePlan({ brief, currentProject, apiKey = "" }) {
   const systemPrompt = [
     "You are the HelixCanvas AI copilot for biomedical research illustrations.",
     "Convert research briefs into production-friendly figure plans for a drag-and-drop editor.",
@@ -519,10 +505,11 @@ export async function createFigurePlan({ brief, currentProject }) {
     schemaName: "helixcanvas_figure_plan",
     schema: PLAN_SCHEMA,
     effort: "medium",
+    apiKey,
   });
 }
 
-export async function critiqueFigureProject({ brief, currentProject }) {
+export async function critiqueFigureProject({ brief, currentProject, apiKey = "" }) {
   const systemPrompt = [
     "You are the HelixCanvas AI art director and publication-clarity reviewer.",
     "Review the current illustration for figure quality, clarity, and source-aware compliance.",
@@ -542,10 +529,11 @@ export async function critiqueFigureProject({ brief, currentProject }) {
     schemaName: "helixcanvas_figure_critique",
     schema: CRITIQUE_SCHEMA,
     effort: "low",
+    apiKey,
   });
 }
 
-export async function editFigureProject({ instruction, currentProject }) {
+export async function editFigureProject({ instruction, currentProject, apiKey = "" }) {
   const systemPrompt = [
     "You are the HelixCanvas AI figure editor.",
     "Turn user instructions into safe, structured edits for a local-first biomedical illustration scene graph.",
@@ -565,5 +553,6 @@ export async function editFigureProject({ instruction, currentProject }) {
     schemaName: "helixcanvas_figure_edit",
     schema: EDIT_SCHEMA,
     effort: "medium",
+    apiKey,
   });
 }

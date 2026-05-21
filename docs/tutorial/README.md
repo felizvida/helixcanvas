@@ -8,7 +8,7 @@ The tutorial uses the same example projects that ship in the app:
 - `rela-crispr-macrophage`: CRISPR perturbation workflow figure
 - `retinal-complement-degeneration`: retinal pathology and immune-tagging figure
 
-Each example includes an editable project file, rendered SVG figure, and citation bundle. The optional AI sections use the local server and your own `OPENAI_API_KEY`; the non-AI path remains fully usable.
+Each example includes an editable project file, rendered SVG figure, and citation bundle. The optional AI sections use the local server with either `OPENAI_API_KEY` or a browser-session key; the non-AI path remains fully usable.
 
 New polish lab:
 
@@ -62,7 +62,7 @@ export HELIXCANVAS_OPENAI_IMAGE_MODEL=gpt-image-2
 npm run dev
 ```
 
-If AI is not configured, you can still use templates, Figure Flows, scientific builders, imports, editing, snapshots, and exports. AI controls will remain optional.
+You can also skip the environment variable and paste your own key into `AI copilot` -> `Bring your own OpenAI API key`. That key is kept in browser session storage and sent only to the local HelixCanvas API when you run AI features. If AI is not configured, you can still use templates, Figure Flows, scientific builders, imports, editing, snapshots, and exports. AI controls will remain optional.
 
 ## Live Interface Tour
 
@@ -339,15 +339,17 @@ Rules for generated content:
 
 Workflow:
 
-1. Configure `OPENAI_API_KEY` and restart `npm run dev`.
+1. Configure `OPENAI_API_KEY` and restart `npm run dev`, or paste your personal key into `Bring your own OpenAI API key`.
 2. Open an example project.
 3. Find the `AI copilot` panel.
-4. In `OpenAI Image 2 content`, write a prompt for a figure element.
-5. Choose style, size, quality, and format.
-6. Click `Generate and place`.
-7. Select the generated asset and inspect its source box.
-8. Save a snapshot before integrating it deeply into the figure.
-9. Export the citation bundle and confirm that generated-content provenance is present.
+4. In `OpenAI Image 2 content`, write a rough prompt for a figure element.
+5. Click `Engineer prompt` and review the prompt-readiness checks.
+6. Use `Copy workflow JSON` if you want an auditable Image API payload for lab notes or collaborators.
+7. Choose style, size, quality, and format.
+8. Click `Generate and place`.
+9. Select the generated asset and inspect its source box.
+10. Save a snapshot before integrating it deeply into the figure.
+11. Export the citation bundle and confirm that generated-content provenance is present.
 
 Recommended settings:
 
@@ -391,7 +393,7 @@ If you update the live interface screenshot, run the app, load the EGFR example,
 ## Troubleshooting
 
 - If the app opens but the library is empty, run `npm run build:library`.
-- If AI controls say offline, confirm `OPENAI_API_KEY` is set in the same shell that runs `npm run dev`.
+- If AI controls say offline, confirm `OPENAI_API_KEY` is set in the same shell that runs `npm run dev`, or paste a personal key into `Bring your own OpenAI API key`.
 - If Image 2 generation fails, check that your OpenAI organization can use GPT Image models and that the prompt is not empty.
 - If imported or generated assets do not persist, export the project JSON and keep a copy of important source files.
 - If a figure looks crowded, save a snapshot, apply a panel layout, then compare against the previous version.

@@ -32,7 +32,7 @@ HelixCanvas is a local-first biomedical figure editor built for people who want 
 - curated **Servier Medical Art** assets and official kit links
 - a safe import lane for **user-owned FigureLabs exports**
 - a serious figure editor with layouts, exports, snapshots, and review notes
-- an **optional** server-side AI copilot for planning, critique, editable scene edits, and OpenAI Image 2 content generation
+- an **optional** local AI copilot for planning, critique, editable scene edits, and OpenAI Image 2 content generation
 
 The project is being shaped as a public-good tool rather than a commercial SaaS product. The long-term ambition is closer to an Inkscape-for-biomedical-figures than a locked-down hosted platform.
 
@@ -61,8 +61,8 @@ The project is being shaped as a public-good tool rather than a commercial SaaS 
 - Inline pinned review comments that stay in the project but stay out of exports
 - Semantic asset retrieval plus domain starter kits for oncology, immunology, neuroscience, and microscopy workflows
 - SVG, PNG, PDF, JSON, and citation-bundle export paths
-- Optional AI brief-to-plan drafting, edit-by-instruction, and figure critique with the API key kept on the server
-- Optional OpenAI Image 2 generation that creates provenance-tagged, user-generated bitmap assets and places them on the canvas
+- Optional AI brief-to-plan drafting, edit-by-instruction, and figure critique with either a server key or user-provided session key
+- Optional OpenAI Image 2 generation with prompt coaching, workflow JSON formatting, provenance-tagged assets, and one-click canvas placement
 - Command palette workflow for fast local actions and AI-powered figure edits
 - Installable offline-ready app shell with service-worker caching for local-first use
 - Desktop packaging for macOS with a branded app icon plus native open/save dialogs
@@ -124,14 +124,14 @@ npm run desktop:dir
 
 That produces a packaged app bundle in `dist-desktop/mac-arm64/HelixCanvas.app` with native project-file open/save dialogs.
 
-5. Optionally configure AI:
+5. Optionally configure AI with either a server environment key or a session key in the UI:
 
 ```bash
 export OPENAI_API_KEY=your_key_here
 export HELIXCANVAS_OPENAI_IMAGE_MODEL=gpt-image-2
 ```
 
-Use [.env.example](./.env.example) as the reference for local configuration. `HELIXCANVAS_OPENAI_IMAGE_MODEL` defaults to `gpt-image-2`; generated images are stored as user-generated local assets with prompt/model metadata instead of being folded into the bundled open libraries. If you skip AI setup, the editor still works and the AI controls simply stay optional.
+Use [.env.example](./.env.example) as the reference for local configuration. If you prefer not to set an environment variable, open `AI copilot` and paste your own OpenAI API key into `Bring your own OpenAI API key`; HelixCanvas keeps it in browser session storage and sends it only to the local API for AI requests. `HELIXCANVAS_OPENAI_IMAGE_MODEL` defaults to `gpt-image-2`; generated images are stored as user-generated local assets with prompt/model metadata instead of being folded into the bundled open libraries. If you skip AI setup, the editor still works and the AI controls simply stay optional.
 
 ## Quality Checks
 
@@ -189,6 +189,7 @@ GitHub Actions runs the same checks on pushes to `main` and on pull requests thr
 ### AI
 
 - `src/lib/ai.js` — browser client for local AI endpoints
+- `src/lib/aiImagePrompts.js` — deterministic prompt coaching and Image API workflow formatting
 - `server/index.mjs` — local API server and production host
 - `server/aiService.mjs` — OpenAI orchestration, structured output contracts, and Image API generation
 

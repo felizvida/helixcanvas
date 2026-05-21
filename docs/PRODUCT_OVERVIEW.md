@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-HelixCanvas is a local-first, open-source biomedical illustration project for researchers who need publication-ready figures built from open or user-owned assets. It combines a curated figure library, a visual composition workspace, attribution-aware exports, and an optional server-side AI copilot that helps users plan and critique figures without exposing model credentials in the browser.
+HelixCanvas is a local-first, open-source biomedical illustration project for researchers who need publication-ready figures built from open or user-owned assets. It combines a curated figure library, a visual composition workspace, attribution-aware exports, and an optional local AI copilot that can use either a server key or a user-provided session key.
 
 The project sits in the gap between:
 
@@ -166,7 +166,7 @@ flowchart LR
 
 - lightweight Express server
 - serves AI endpoints and can host the production build
-- reads `OPENAI_API_KEY` from the server environment
+- reads `OPENAI_API_KEY` from the server environment, or accepts a user-provided API key per request from the local editor session
 
 ### AI layer
 
@@ -195,9 +195,9 @@ flowchart LR
 
 The AI layer is not a thin "ask a chatbot" feature. When enabled, it influences architecture in three important ways:
 
-### 1. Server-side key handling
+### 1. Explicit key handling
 
-The API key never enters the browser runtime.
+HelixCanvas supports two modes. Shared workstations can use a server-side `OPENAI_API_KEY`, while individual users can paste their own key into the editor for the current browser session. User-provided keys are not written into project files, exported figures, citations, generated asset metadata, or bundled asset packs.
 
 ### 2. Structured outputs
 
@@ -205,7 +205,7 @@ The AI returns typed figure plans and critiques that the app can render predicta
 
 ### 3. Generated content provenance
 
-OpenAI Image 2 outputs are saved as user-generated project assets with the model, prompt, size, quality, and generation timestamp preserved. They are not treated as bundled open-library assets.
+OpenAI Image 2 outputs are saved as user-generated project assets with the model, prompt, size, quality, and generation timestamp preserved. Prompt coaching and workflow JSON formatting happen before generation so users can review the scientific guardrails before spending tokens. Generated outputs are not treated as bundled open-library assets.
 
 ### 4. Deterministic application behavior
 

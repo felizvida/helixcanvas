@@ -44,6 +44,27 @@ Visual Director also provides one-click next moves:
 - `AI art edit` sends a safe, structured art-direction brief to the local AI editor when AI is configured.
 - `Copy AI brief` gives the same design brief for manual use or review when AI is not configured.
 
+## AI Image Studio
+
+The `AI copilot` panel supports two credential modes:
+
+- Set `OPENAI_API_KEY` before starting the local server for a shared server-side key.
+- Paste a personal key into `Bring your own OpenAI API key` for the current browser session.
+
+Session keys are sent only to the local HelixCanvas API when AI requests run. They are not saved in project files, exported figures, citation bundles, generated asset metadata, or asset packs.
+
+The `OpenAI Image 2 content` card is designed for figure elements, not unreviewed scientific evidence. Use it for reusable bitmap assets, panel backdrops, insets, and graphical-abstract components.
+
+Recommended flow:
+
+- Write a rough biological visual request.
+- Click `Engineer prompt` to add visual style, composition guidance, scientific guardrails, and text constraints.
+- Review the prompt-readiness checks.
+- Click `Copy workflow JSON` if you want an auditable Image API payload for notes, collaborators, or manual API use.
+- Choose style, size, quality, and output format.
+- Click `Generate and place`.
+- Inspect the generated asset source box and keep only visuals that you can scientifically justify.
+
 ## Selection And Transform
 
 - Click a layer to select it.

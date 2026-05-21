@@ -103,6 +103,11 @@ import {
   VISUAL_QUALITY_PRESETS,
 } from "./lib/visualQuality.js";
 import {
+  buildImageWorkflowPrompt,
+  draftImagePrompt,
+  scoreImagePrompt,
+} from "./lib/aiImagePrompts.js";
+import {
   createScientificBuilderScene,
   getScientificBuilderDefaultOptions,
   getScientificBuilderVariant,
@@ -179,6 +184,10 @@ const WORKSPACE_STATE_KEYS = {
   recoveryDraft: "recoveryDraft",
   projectSnapshots: "projectSnapshots",
   reusableComponents: "reusableComponents",
+};
+
+const SESSION_KEYS = {
+  openAiApiKey: "helixcanvas-openai-api-key-session-v1",
 };
 
 const APP_BASE_URL = import.meta.env.BASE_URL || "/";
@@ -305,6 +314,44 @@ const CONNECTOR_TRANSFORM_PADDING = 32;
 
 function createId(prefix) {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function readSessionString(key) {
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  try {
+    return window.sessionStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeSessionString(key, value) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    if (value) {
+      window.sessionStorage.setItem(key, value);
+    } else {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore unavailable session storage; the in-memory key still works this session.
+  }
+}
+
+function maskApiKey(apiKey) {
+  const trimmed = String(apiKey ?? "").trim();
+
+  if (trimmed.length < 12) {
+    return "User key active";
+  }
+
+  return `${trimmed.slice(0, 7)}...${trimmed.slice(-4)}`;
 }
 
 function createScientificBuilderOptionState() {
@@ -1671,6 +1718,9 @@ function App() {
   const [aiImageSize, setAiImageSize] = useState("1024x1024");
   const [aiImageQuality, setAiImageQuality] = useState("medium");
   const [aiImageFormat, setAiImageFormat] = useState("png");
+  const [userOpenAiApiKey, setUserOpenAiApiKey] = useState(() =>
+    readSessionString(SESSION_KEYS.openAiApiKey),
+  );
   const [lastGeneratedAsset, setLastGeneratedAsset] = useState(null);
   const [aiBusy, setAiBusy] = useState({
     planning: false,
@@ -1991,6 +2041,10 @@ function App() {
         });
       });
   }, []);
+
+  useEffect(() => {
+    writeSessionString(SESSION_KEYS.openAiApiKey, userOpenAiApiKey.trim());
+  }, [userOpenAiApiKey]);
 
   useEffect(() => {
     if (!persistenceReady) {
@@ -2613,6 +2667,19 @@ function App() {
     VISUAL_QUALITY_PRESETS.find((preset) => preset.id === visualQuality.recommendedPresetId) ??
     selectedVisualPreset;
   const visualPolishActions = buildVisualPolishActions(project, visualQuality);
+  const hasUserOpenAiApiKey = Boolean(userOpenAiApiKey.trim());
+  const aiConfigured = Boolean(aiStatus.configured || hasUserOpenAiApiKey);
+  const aiCredentialLabel = hasUserOpenAiApiKey
+    ? maskApiKey(userOpenAiApiKey)
+    : aiStatus.configured
+      ? "Server key"
+      : "No key";
+  const aiCredentialDetail = hasUserOpenAiApiKey
+    ? "Using your session key for local AI requests. It is not saved in projects or exports."
+    : aiStatus.configured
+      ? "Using the server OPENAI_API_KEY; no browser key is needed."
+      : "Paste your own API key for this session, or set OPENAI_API_KEY before starting the local server.";
+  const imagePromptReadiness = scoreImagePrompt(aiImagePrompt);
   const filteredComments = positionedComments.filter(({ comment }) =>
     reviewFilter === "open"
       ? comment.status !== "resolved"
@@ -3331,7 +3398,7 @@ function App() {
     const prompt = buildVisualDesignBrief();
     setAiEditPrompt(prompt);
 
-    if (!aiStatus.configured) {
+    if (!aiConfigured) {
       await copyTextValue(prompt, "AI is not configured, copied the visual design brief instead");
       return;
     }
@@ -4523,6 +4590,66 @@ function App() {
     }
   }
 
+  function getOpenAiApiKeyForRequest() {
+    return hasUserOpenAiApiKey ? userOpenAiApiKey.trim() : "";
+  }
+
+  function forgetUserOpenAiApiKey() {
+    setUserOpenAiApiKey("");
+    writeSessionString(SESSION_KEYS.openAiApiKey, "");
+    setNotice("Forgot the session OpenAI API key");
+  }
+
+  function buildImagePromptContext() {
+    const selectedSummary = selectedNode
+      ? `${selectedNode.type} layer "${selectedNode.title ?? selectedNode.text ?? selectedNode.id}"`
+      : hasNodeSelection
+        ? `${selectedNodes.length} selected layers`
+        : "";
+    const projectSummary = [project.name, project.brief || brief].filter(Boolean).join(" - ");
+    const visibleNodeTitles = project.nodes
+      .filter((node) => !node.hidden)
+      .slice(0, 5)
+      .map((node) => node.title ?? node.text ?? node.id)
+      .filter(Boolean)
+      .join(", ");
+
+    return [projectSummary, selectedSummary, visibleNodeTitles ? `visible layers: ${visibleNodeTitles}` : ""]
+      .filter(Boolean)
+      .join(" | ")
+      .slice(0, 640);
+  }
+
+  function engineerImagePrompt() {
+    const nextPrompt = draftImagePrompt({
+      prompt: aiImagePrompt,
+      stylePreset: aiImageStyle,
+      figureBrief: brief || project.brief,
+      selectedLayer: selectedNode
+        ? `${selectedNode.title ?? selectedNode.text ?? selectedNode.id} (${selectedNode.type})`
+        : "",
+      canvasSummary: buildImagePromptContext(),
+    });
+
+    setAiImagePrompt(nextPrompt);
+    setNotice("Engineered the image prompt for a reusable HelixCanvas figure asset");
+  }
+
+  async function copyImageWorkflowPrompt() {
+    await copyTextValue(
+      buildImageWorkflowPrompt({
+        prompt: aiImagePrompt,
+        stylePreset: aiImageStyle,
+        size: aiImageSize,
+        quality: aiImageQuality,
+        outputFormat: aiImageFormat,
+        context: buildImagePromptContext(),
+        model: aiStatus.imageModel || "gpt-image-2",
+      }),
+      "Copied formatted Image API workflow prompt",
+    );
+  }
+
   async function draftWithAi(overrideBrief = "") {
     const nextBrief = overrideBrief || brief;
 
@@ -4531,7 +4658,7 @@ function App() {
       return;
     }
 
-    if (!aiStatus.configured) {
+    if (!aiConfigured) {
       draftFromBrief(nextBrief);
       setNotice("AI unavailable, used the local quick draft");
       return;
@@ -4543,6 +4670,7 @@ function App() {
       const response = await requestFigurePlan({
         brief: nextBrief,
         currentProject: buildProjectSummaryForAi(project),
+        apiKey: getOpenAiApiKeyForRequest(),
       });
 
       setAiPlan(response.plan);
@@ -4556,7 +4684,7 @@ function App() {
   }
 
   async function critiqueWithAi() {
-    if (!aiStatus.configured) {
+    if (!aiConfigured) {
       setNotice(aiStatus.error || "AI critique is unavailable until the server is configured");
       return;
     }
@@ -4567,6 +4695,7 @@ function App() {
       const response = await requestFigureCritique({
         brief: brief || project.brief,
         currentProject: buildProjectSummaryForAi(project),
+        apiKey: getOpenAiApiKeyForRequest(),
       });
 
       setAiCritique(response.critique);
@@ -4908,7 +5037,7 @@ function App() {
       return;
     }
 
-    if (!aiStatus.configured) {
+    if (!aiConfigured) {
       setNotice(aiStatus.error || "AI editing is unavailable until the server is configured");
       return;
     }
@@ -4923,6 +5052,7 @@ function App() {
           selectedConnector,
           selectedComment,
         }),
+        apiKey: getOpenAiApiKeyForRequest(),
       });
 
       applyAiEditResult(response.edit);
@@ -4942,7 +5072,7 @@ function App() {
       return;
     }
 
-    if (!aiStatus.configured) {
+    if (!aiConfigured) {
       setNotice(aiStatus.error || "AI image generation is unavailable until the server is configured");
       return;
     }
@@ -4956,6 +5086,8 @@ function App() {
         size: aiImageSize,
         quality: aiImageQuality,
         outputFormat: aiImageFormat,
+        context: buildImagePromptContext(),
+        apiKey: getOpenAiApiKeyForRequest(),
       });
       const asset = createGeneratedImageAsset(response.image);
       const newNode = makeAssetNode(asset, {
@@ -6806,7 +6938,7 @@ function App() {
           <div className="panel ai-copilot-panel">
             <div className="panel__head">
               <h3>AI copilot</h3>
-              <span>{aiStatus.checking ? "Checking server" : aiStatus.configured ? aiStatus.model : "Offline"}</span>
+              <span>{aiStatus.checking ? "Checking server" : aiConfigured ? aiCredentialLabel : "Offline"}</span>
             </div>
             <textarea
               value={brief}
@@ -6816,10 +6948,39 @@ function App() {
             <p className="helper-copy">
               {aiStatus.checking
                 ? "Connecting to the local AI service."
-                : aiStatus.configured
-                  ? "Server-side planning keeps the OpenAI key off the client while turning your brief into a structured figure plan."
-                  : aiStatus.error || "Set OPENAI_API_KEY and run the local API server to enable AI drafting and critique."}
+                : aiCredentialDetail}
             </p>
+            <details className="ai-key-box" open={!aiConfigured}>
+              <summary>Bring your own OpenAI API key</summary>
+              <label>
+                Session API key
+                <input
+                  className="text-input"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck="false"
+                  value={userOpenAiApiKey}
+                  onChange={(event) => setUserOpenAiApiKey(event.target.value)}
+                  placeholder="sk-..."
+                />
+              </label>
+              <p className="helper-copy">
+                The key is stored only in this browser session and sent to the local HelixCanvas API when you run AI features. It is never written into project files, exported figures, citations, or generated asset metadata.
+              </p>
+              <div className="stack-row">
+                <span className={`status-pill ${aiConfigured ? "is-online" : "is-offline"}`}>
+                  {aiConfigured ? "AI ready" : "Waiting for key"}
+                </span>
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={forgetUserOpenAiApiKey}
+                  disabled={!hasUserOpenAiApiKey}
+                >
+                  Forget key
+                </button>
+              </div>
+            </details>
             <div className="stack-row">
               <button
                 type="button"
@@ -6883,6 +7044,34 @@ function App() {
                   placeholder="Describe a reusable biomedical visual element, panel backdrop, or graphical-abstract component"
                 />
               </label>
+              <div className="ai-prompt-coach">
+                <div>
+                  <strong>{imagePromptReadiness.score}/100 prompt readiness</strong>
+                  <span>
+                    {imagePromptReadiness.missing.length
+                      ? `Add: ${imagePromptReadiness.missing.slice(0, 2).join(", ")}`
+                      : "Ready for a focused Image API request"}
+                  </span>
+                </div>
+                <div className="ai-pill-row">
+                  {imagePromptReadiness.checks.map((check) => (
+                    <span
+                      key={check.id}
+                      className={`ai-pill ${check.passed ? "is-complete" : "is-muted"}`}
+                    >
+                      {check.label}
+                    </span>
+                  ))}
+                </div>
+                <div className="stack-row">
+                  <button type="button" className="secondary-button" onClick={engineerImagePrompt}>
+                    Engineer prompt
+                  </button>
+                  <button type="button" className="ghost-button" onClick={copyImageWorkflowPrompt}>
+                    Copy workflow JSON
+                  </button>
+                </div>
+              </div>
               <div className="inspector-grid">
                 <label>
                   Style
@@ -6930,12 +7119,12 @@ function App() {
                   type="button"
                   className="primary-button"
                   onClick={generateImageWithAi}
-                  disabled={aiBusy.generatingImage || !aiStatus.configured}
+                  disabled={aiBusy.generatingImage || !aiConfigured}
                 >
                   {aiBusy.generatingImage ? "Generating..." : "Generate and place"}
                 </button>
                 <span className="status-pill">
-                  {aiStatus.configured ? "Stored as user-generated asset" : "Needs OPENAI_API_KEY"}
+                  {aiConfigured ? "Stored as user-generated asset" : "Needs API key"}
                 </span>
               </div>
               {lastGeneratedAsset ? (

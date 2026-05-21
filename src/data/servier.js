@@ -49,11 +49,11 @@ export const SOURCE_POLICIES = [
     id: "openai-image",
     title: "OpenAI Image generation",
     summary:
-      "Optional user-generated content lane powered by the local OpenAI API key. Generated images are treated as user-owned project assets, not bundled open-library material.",
+      "Optional user-generated content lane powered by a server OpenAI key or a user-provided session key. Generated images are treated as user-owned project assets, not bundled open-library material.",
     notes: [
       "The prompt, model, and generation settings should stay with the asset for review.",
       "Generated content should be checked for scientific accuracy before publication.",
-      "HelixCanvas keeps the API key on the local server and stores the resulting image in the user's workspace.",
+      "User-provided keys are not written into project files, exports, citations, or generated asset metadata.",
     ],
     href: "https://developers.openai.com/api/docs/guides/image-generation",
   },

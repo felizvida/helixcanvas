@@ -19,6 +19,14 @@ function sendError(res, error, status = 500) {
   res.status(status).json({ error: message });
 }
 
+function getRequestApiKey(body) {
+  return typeof body?.apiKey === "string" ? body.apiKey.trim() : "";
+}
+
+function hasAiCredential(req) {
+  return getAiConfig({ apiKey: getRequestApiKey(req.body) }).configured;
+}
+
 export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
   const app = express();
   const distDir = path.join(rootDir, "dist");
@@ -39,10 +47,10 @@ export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
         return;
       }
 
-      if (!getAiConfig().configured) {
+      if (!hasAiCredential(req)) {
         sendError(
           res,
-          new Error("OPENAI_API_KEY is missing. Configure the server environment to enable AI drafting."),
+          new Error("Provide an OpenAI API key in HelixCanvas or set OPENAI_API_KEY to enable AI drafting."),
           503,
         );
         return;
@@ -51,6 +59,7 @@ export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
       const plan = await createFigurePlan({
         brief,
         currentProject: req.body?.currentProject ?? null,
+        apiKey: getRequestApiKey(req.body),
       });
 
       res.json({
@@ -71,10 +80,10 @@ export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
         return;
       }
 
-      if (!getAiConfig().configured) {
+      if (!hasAiCredential(req)) {
         sendError(
           res,
-          new Error("OPENAI_API_KEY is missing. Configure the server environment to enable AI critique."),
+          new Error("Provide an OpenAI API key in HelixCanvas or set OPENAI_API_KEY to enable AI critique."),
           503,
         );
         return;
@@ -83,6 +92,7 @@ export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
       const critique = await critiqueFigureProject({
         brief: typeof req.body?.brief === "string" ? req.body.brief : "",
         currentProject,
+        apiKey: getRequestApiKey(req.body),
       });
 
       res.json({
@@ -110,10 +120,10 @@ export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
         return;
       }
 
-      if (!getAiConfig().configured) {
+      if (!hasAiCredential(req)) {
         sendError(
           res,
-          new Error("OPENAI_API_KEY is missing. Configure the server environment to enable AI editing."),
+          new Error("Provide an OpenAI API key in HelixCanvas or set OPENAI_API_KEY to enable AI editing."),
           503,
         );
         return;
@@ -122,6 +132,7 @@ export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
       const edit = await editFigureProject({
         instruction,
         currentProject,
+        apiKey: getRequestApiKey(req.body),
       });
 
       res.json({
@@ -142,10 +153,10 @@ export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
         return;
       }
 
-      if (!getAiConfig().configured) {
+      if (!hasAiCredential(req)) {
         sendError(
           res,
-          new Error("OPENAI_API_KEY is missing. Configure the server environment to enable image generation."),
+          new Error("Provide an OpenAI API key in HelixCanvas or set OPENAI_API_KEY to enable image generation."),
           503,
         );
         return;
@@ -157,6 +168,8 @@ export function createHelixCanvasApp({ rootDir = defaultRootDir } = {}) {
         size: req.body?.size,
         quality: req.body?.quality,
         outputFormat: req.body?.outputFormat,
+        context: req.body?.context,
+        apiKey: getRequestApiKey(req.body),
       });
 
       res.json({ image });
