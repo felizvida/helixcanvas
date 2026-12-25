@@ -44,7 +44,7 @@
     "desktop:dist": "npm run build && electron-builder"
   },
   "dependencies": {
-    "concurrently": "^9.2.1",
+    "concurrently": "^10.1.0",
     "express": "^5.2.1",
     "openai": "^6.34.0",
     "react": "^19.1.0",
